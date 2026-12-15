@@ -1,0 +1,2109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>免客气 No-Go Table Pro · 地图抓取、匿名排雷与多轮投票</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: #faf9f6;
+      color: #1c1917;
+    }
+    .leaflet-container {
+      font-family: inherit;
+      z-index: 10;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #d6d3d1;
+      border-radius: 9999px;
+    }
+    input[type="range"] {
+      accent-color: #059669;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      70% { transform: scale(1.06); opacity: 0.3; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .pulse-soft {
+      animation: pulseRing 2.4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-stone-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-sm shrink-0">
+          免
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-stone-900 truncate">免客气 No-Go Table</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Pro · 地图抓取 + 多轮投票
+            </span>
+          </div>
+          <p class="text-xs text-stone-500 truncate hidden md:block">匿名守住每个人的底线，再通过科学多轮赛制轻松定局</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-sync-live" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">同步排队/团购</span>
+        </button>
+        <button id="btn-open-io" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-100 text-stone-700 hover:bg-stone-200 transition">
+          <i data-lucide="database" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">数据导入/导出</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Step Navigation Bar -->
+    <div class="border-t border-stone-100 bg-stone-50/70">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6">
+        <nav id="step-nav" class="flex items-center gap-1 sm:gap-2 overflow-x-auto py-2 custom-scrollbar">
+          <button data-step="1" class="step-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+            <span class="w-5 h-5 rounded-full text-[11px] flex items-center justify-center font-bold">1</span>
+            地图与智能抓取
+          </button>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-stone-300 shrink-0"></i>
+          <button data-step="2" class="step-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+            <span class="w-5 h-5 rounded-full text-[11px] flex items-center justify-center font-bold">2</span>
+            匿名底线排雷
+            <span id="badge-survivors" class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">0</span>
+          </button>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-stone-300 shrink-0"></i>
+          <button data-step="3" class="step-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+            <span class="w-5 h-5 rounded-full text-[11px] flex items-center justify-center font-bold">3</span>
+            多轮复杂投票
+          </button>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-stone-300 shrink-0"></i>
+          <button data-step="4" class="step-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">
+            <span class="w-5 h-5 rounded-full text-[11px] flex items-center justify-center font-bold">4</span>
+            定局回执卡
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+
+    <!-- STEP 1: MAP & AUTO-FETCH -->
+    <section id="view-step-1" class="space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left: Interactive Map -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-4 py-3 border-b border-stone-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-stone-900 flex items-center gap-1.5">
+                <i data-lucide="map-pin" class="w-4 h-4 text-emerald-600"></i>
+                商圈实时分布地图（基准集合点：静安寺地铁站）
+              </h2>
+              <p class="text-xs text-stone-500 mt-0.5">绿色为全员无雷幸存店，红色为触发底线被排雷；虚线圆为全员最严距离边界</p>
+            </div>
+            <div class="flex items-center gap-2 text-[11px]">
+              <span class="inline-flex items-center gap-1 text-emerald-700"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>幸存</span>
+              <span class="inline-flex items-center gap-1 text-rose-700"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>被排雷</span>
+              <span class="inline-flex items-center gap-1 text-indigo-700"><span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>集合点</span>
+            </div>
+          </div>
+          <div id="leaflet-map" style="height: 360px; width: 100%;"></div>
+          <div class="px-4 py-2.5 bg-stone-50 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+            <span id="sync-status-label">数据状态：已加载静安商圈演示抓取数据（评分/排队/团购可一键刷新或口令解析）</span>
+            <button id="btn-fit-map" class="text-emerald-700 hover:text-emerald-800 font-medium">重置地图视野</button>
+          </div>
+        </div>
+
+        <!-- Right: Smart Fetch / Share-Text Parser -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-stone-200 shadow-sm p-4 sm:p-5 flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold text-stone-900 flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+                智能抓取与口令解析
+              </h2>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-stone-100 text-stone-600">点评 / 美团 / 高德文本</span>
+            </div>
+            <p class="text-xs text-stone-500 leading-relaxed">
+              粘贴平台分享口令或输入餐厅信息，自动提取<strong class="text-stone-700">评分、人均、团购价、实时排队与忌口标签</strong>，并尝试通过公开地理编码定位到地图。
+            </p>
+            <textarea id="parse-input" rows="4" class="w-full rounded-xl border border-stone-200 bg-stone-50/70 p-3 text-xs sm:text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition" placeholder="例如：【大众点评】桂满陇·西湖船宴(静安大悦城店) 评分4.6 人均¥108 团购¥79 当前排队18分钟(8桌) 杭帮菜 安静 清淡"></textarea>
+
+            <div class="flex flex-wrap gap-1.5">
+              <span class="text-[11px] text-stone-400 self-center mr-1">快捷测试口令：</span>
+              <button type="button" id="btn-sample-1" class="px-2.5 py-1 rounded-md text-[11px] bg-stone-100 hover:bg-stone-200 text-stone-700 transition">示例1：杭帮菜团购</button>
+              <button type="button" id="btn-sample-2" class="px-2.5 py-1 rounded-md text-[11px] bg-stone-100 hover:bg-stone-200 text-stone-700 transition">示例2：高分日料排队</button>
+            </div>
+
+            <div class="flex items-center gap-2 pt-1">
+              <button id="btn-parse-add" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+                <i data-lucide="scan-search" class="w-4 h-4"></i>
+                解析并抓入备选池
+              </button>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-stone-100 flex items-center justify-between gap-2">
+            <div class="text-xs text-stone-500">
+              当前备选池共 <strong id="count-total-venues" class="text-stone-900">6</strong> 家餐厅
+            </div>
+            <button id="btn-goto-step-2" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs sm:text-sm font-medium transition">
+              进入匿名排雷
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Venue Cards List -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-stone-900">备选餐厅抓取清单</h3>
+          <div class="flex items-center gap-2 text-xs">
+            <label class="text-stone-500">排序：</label>
+            <select id="venue-sort" class="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs text-stone-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="default">综合推荐</option>
+              <option value="groupBuy">团购价从低到高</option>
+              <option value="wait">实时排队最短</option>
+              <option value="rating">点评评分最高</option>
+              <option value="distance">距集合点最近</option>
+            </select>
+          </div>
+        </div>
+        <div id="venue-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- STEP 2: ANONYMOUS RED-LINE VETO -->
+    <section id="view-step-2" class="hidden space-y-5">
+      <!-- Member Bar + Privacy Controls -->
+      <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-stone-500 uppercase tracking-wider">当前填报身份（点击切换模拟多人匿名提交）</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2" id="member-pills"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-stone-100">
+          <div class="flex items-center gap-1.5">
+            <input id="new-member-name" type="text" maxlength="10" placeholder="新成员昵称" class="w-28 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <button id="btn-add-member" class="px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-medium transition">+ 加入</button>
+          </div>
+
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800">
+            <input id="toggle-privacy" type="checkbox" checked class="rounded text-emerald-600 focus:ring-emerald-500" />
+            防社死脱敏
+          </label>
+
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-medium text-amber-800">
+            <input id="toggle-use-groupbuy" type="checkbox" checked class="rounded text-amber-600 focus:ring-amber-500" />
+            按团购价核算预算
+          </label>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left: Active Member Red-Line Form -->
+        <div class="lg:col-span-6 space-y-4">
+          <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-5 space-y-5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-stone-900">
+                <span id="active-member-label" class="text-emerald-700">阿哲</span> 的匿名红线设置
+              </h2>
+              <button id="btn-reset-member" class="text-xs text-stone-400 hover:text-stone-700 transition">重置本人红线</button>
+            </div>
+
+            <!-- Sliders -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="p-3 rounded-xl bg-stone-50 border border-stone-100">
+                <div class="flex justify-between text-xs mb-1.5">
+                  <span class="font-medium text-stone-700">预算上限</span>
+                  <span id="val-budget" class="font-bold text-emerald-700">¥150</span>
+                </div>
+                <input id="slider-budget" type="range" min="60" max="300" step="10" class="w-full" />
+                <div class="flex justify-between text-[10px] text-stone-400 mt-0.5"><span>¥60</span><span>¥300</span></div>
+              </div>
+
+              <div class="p-3 rounded-xl bg-stone-50 border border-stone-100">
+                <div class="flex justify-between text-xs mb-1.5">
+                  <span class="font-medium text-stone-700">最多接受排队</span>
+                  <span id="val-wait" class="font-bold text-emerald-700">30 分钟</span>
+                </div>
+                <input id="slider-wait" type="range" min="5" max="60" step="5" class="w-full" />
+                <div class="flex justify-between text-[10px] text-stone-400 mt-0.5"><span>5分钟</span><span>60分钟</span></div>
+              </div>
+
+              <div class="p-3 rounded-xl bg-stone-50 border border-stone-100">
+                <div class="flex justify-between text-xs mb-1.5">
+                  <span class="font-medium text-stone-700">最低点评评分</span>
+                  <span id="val-rating" class="font-bold text-emerald-700">4.3 分</span>
+                </div>
+                <input id="slider-rating" type="range" min="3.5" max="4.8" step="0.1" class="w-full" />
+                <div class="flex justify-between text-[10px] text-stone-400 mt-0.5"><span>3.5</span><span>4.8</span></div>
+              </div>
+
+              <div class="p-3 rounded-xl bg-stone-50 border border-stone-100">
+                <div class="flex justify-between text-xs mb-1.5">
+                  <span class="font-medium text-stone-700">最远距离（距静安寺）</span>
+                  <span id="val-distance" class="font-bold text-emerald-700">2.5 km</span>
+                </div>
+                <input id="slider-distance" type="range" min="0.5" max="5.0" step="0.5" class="w-full" />
+                <div class="flex justify-between text-[10px] text-stone-400 mt-0.5"><span>0.5km</span><span>5.0km</span></div>
+              </div>
+            </div>
+
+            <!-- Dietary & Vibe Red Lines -->
+            <div class="space-y-2">
+              <div class="text-xs font-medium text-stone-700">绝对不能接受的忌口与环境（多选）</div>
+              <div id="redline-tag-chips" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Veto Tokens & Star Boost -->
+            <div class="space-y-2.5 pt-2 border-t border-stone-100">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-medium text-stone-700">
+                  定向筹码：剩余 <strong id="tokens-veto-left" class="text-rose-600">2</strong> 枚否决筹码 ·
+                  <strong id="tokens-star-left" class="text-amber-600">1</strong> 枚强烈想去星标
+                </div>
+              </div>
+              <div id="member-venue-actions" class="space-y-2 max-h-72 overflow-y-auto pr-1 custom-scrollbar"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Collective Safe Zone & Survivors -->
+        <div class="lg:col-span-6 space-y-4">
+          <!-- Safe Zone Banner -->
+          <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold text-stone-900 flex items-center gap-1.5">
+                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+                全员安全区边界（已脱敏汇总）
+              </h2>
+              <span id="privacy-pill" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                不暴露个人填报
+              </span>
+            </div>
+
+            <div id="safe-zone-metrics" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+            <div id="safe-zone-tags" class="flex flex-wrap items-center gap-1.5 text-xs"></div>
+          </div>
+
+          <!-- Deadlock Resolver (Only shown when 0 survivors) -->
+          <div id="deadlock-panel" class="hidden bg-amber-50 rounded-2xl border border-amber-200 p-5 space-y-3">
+            <div class="flex items-start gap-2.5">
+              <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+              <div>
+                <h3 class="text-sm font-bold text-amber-900">全员红线叠加后暂无幸存方案</h3>
+                <p class="text-xs text-amber-800 mt-0.5">系统已隐藏是谁卡住了局，只需集体微调以下任意一项即可立即破局：</p>
+              </div>
+            </div>
+            <div id="relax-suggestions" class="space-y-2"></div>
+          </div>
+
+          <!-- Surviving & Eliminated List -->
+          <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-stone-900">
+                全员无雷幸存方案（<span id="survivor-count-text" class="text-emerald-700">0</span> 家）
+              </h3>
+              <button id="btn-goto-step-3" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+                进入多轮投票决胜
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <div id="survivor-list" class="space-y-2.5"></div>
+
+            <div class="pt-3 border-t border-stone-100">
+              <h4 class="text-xs font-semibold text-stone-500 mb-2">已自动排雷淘汰（<span id="eliminated-count-text">0</span> 家）</h4>
+              <div id="eliminated-list" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: MULTI-ROUND COMPLEX VOTING -->
+    <section id="view-step-3" class="hidden space-y-5">
+      <!-- Voting Mode Header -->
+      <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-stone-900 flex items-center gap-2">
+              <i data-lucide="vote" class="w-5 h-5 text-indigo-600"></i>
+              多轮复杂投票决胜引擎
+            </h2>
+            <p class="text-xs text-stone-500 mt-0.5">当幸存方案不止一家时，自由切换 3 种专业投票赛制，彻底告别“平票扯皮”</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs text-stone-600 bg-stone-50 px-3 py-1.5 rounded-lg border border-stone-200 cursor-pointer">
+              <input id="toggle-vote-all" type="checkbox" class="rounded text-indigo-600" />
+              对全部备选投票（忽略排雷）
+            </label>
+            <button id="btn-goto-step-4" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+              锁定胜者 · 生成回执卡
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3 Voting Mode Tabs -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <button data-vmode="irv" class="vmode-tab text-left p-3 rounded-xl border transition">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold">赛制 A · 排序复选淘汰 (IRV)</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">推荐</span>
+            </div>
+            <p class="text-[11px] text-stone-500 mt-1">按偏好排序，每轮淘汰最低票并顺延转移选票，直至过半胜出。</p>
+          </button>
+          <button data-vmode="qv" class="vmode-tab text-left p-3 rounded-xl border transition">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold">赛制 B · 二次方筹码投票</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-medium">测偏好强度</span>
+            </div>
+            <p class="text-[11px] text-stone-500 mt-1">每人 10 筹码，投 1/2/3 票需花 1/4/9 筹码，精准衡量“有多想去”。</p>
+          </button>
+          <button data-vmode="pk" class="vmode-tab text-left p-3 rounded-xl border transition">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold">赛制 C · 两轮晋级 PK 赛</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">初选 → 1v1</span>
+            </div>
+            <p class="text-[11px] text-stone-500 mt-1">第 1 轮多选海选出 Top 2，第 2 轮全员 1v1 终极二选一决胜。</p>
+          </button>
+        </div>
+
+        <!-- Active Voter Switcher -->
+        <div class="pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-stone-500">切换投票成员：</span>
+            <div id="voter-pills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <button id="btn-auto-ballots" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">一键模拟全员智能投票</button>
+        </div>
+      </div>
+
+      <!-- Empty / Single Candidate Notice -->
+      <div id="voting-notice" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-sm text-emerald-900"></div>
+
+      <!-- Main Voting Workspace -->
+      <div id="voting-workspace" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left: Active Member Ballot -->
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-stone-200 shadow-sm p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 id="ballot-title" class="text-sm font-bold text-stone-900">选票操作台</h3>
+            <span id="ballot-subtitle" class="text-xs text-stone-500"></span>
+          </div>
+          <div id="ballot-body" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Right: Live Multi-Round Tally & Chart -->
+        <div class="lg:col-span-6 space-y-4">
+          <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-stone-900">实时开票与轮次演变</h3>
+              <span id="winner-pill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700">计算中...</span>
+            </div>
+            <div class="relative h-64">
+              <canvas id="vote-chart"></canvas>
+            </div>
+            <div id="round-logs" class="space-y-2 pt-2 border-t border-stone-100 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 4: FINAL RECEIPT CARD -->
+    <section id="view-step-4" class="hidden">
+      <div class="max-w-2xl mx-auto space-y-4">
+        <div class="bg-white rounded-3xl border border-stone-200 shadow-md overflow-hidden">
+          <div class="bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-5 text-white">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-widest opacity-85">NO-GO TABLE · 定局回执</span>
+              <span id="receipt-mode-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur">IRV 排序决胜</span>
+            </div>
+            <h2 id="receipt-winner-name" class="text-2xl font-bold mt-2">南里晓宴（静安嘉里中心店）</h2>
+            <p id="receipt-winner-addr" class="text-xs sm:text-sm text-emerald-50 mt-1"></p>
+          </div>
+
+          <div class="p-6 space-y-5">
+            <!-- Key Metrics -->
+            <div id="receipt-metrics" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+            <!-- Collective Avoidance Reminder -->
+            <div class="p-4 rounded-2xl bg-rose-50/70 border border-rose-100 space-y-1.5">
+              <div class="text-xs font-bold text-rose-800 flex items-center gap-1.5">
+                <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                全员点菜避雷提醒（匿名汇总）
+              </div>
+              <p id="receipt-avoid-text" class="text-xs text-rose-700 leading-relaxed"></p>
+            </div>
+
+            <!-- Voting Summary -->
+            <div class="p-4 rounded-2xl bg-stone-50 border border-stone-100 space-y-1.5">
+              <div class="text-xs font-bold text-stone-700">决胜过程摘要</div>
+              <p id="receipt-vote-summary" class="text-xs text-stone-600 leading-relaxed"></p>
+            </div>
+
+            <!-- Shareable Group Chat Copy -->
+            <div class="space-y-2">
+              <label class="text-xs font-semibold text-stone-500">群聊通知文案预览（可直接粘贴到微信群）</label>
+              <textarea id="receipt-copy-text" rows="6" readonly class="w-full rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs text-stone-700 font-mono leading-relaxed focus:outline-none"></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <button id="btn-back-voting" class="px-4 py-2.5 rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 text-xs sm:text-sm font-medium transition">
+                返回调整投票
+              </button>
+              <button id="btn-copy-receipt" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+                一键复制群聊定局文案
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Data Import / Export Modal -->
+  <div id="io-modal" class="hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full shadow-xl border border-stone-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-stone-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-stone-900">抓取数据与房间状态（JSON 导入 / 导出）</h3>
+        <button id="btn-close-io" class="p-1 rounded-lg hover:bg-stone-100 text-stone-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-xs text-stone-500 leading-relaxed">
+          可将第三方爬虫脚本导出的餐厅 JSON 粘贴到下方导入，或复制当前房间的完整状态 JSON 分享给同行伙伴继续填报。
+        </p>
+        <textarea id="io-textarea" rows="10" class="w-full rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs font-mono text-stone-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button id="btn-copy-json" class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-medium transition">复制当前 JSON</button>
+          <div class="flex items-center gap-2">
+            <button id="btn-import-json" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">导入并覆盖</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. VERIFIED BASELINE DATA & STATE
+    // =========================================================================
+    const HUB = {
+      name: '静安寺地铁站（集合点）',
+      lat: 31.22306,
+      lng: 121.44611
+    };
+
+    const REDLINE_TAGS = [
+      { id: 'spicy', label: '不吃辣', venueConflict: '重辣' },
+      { id: 'seafood', label: '不吃海鲜', venueConflict: '含海鲜' },
+      { id: 'beef_lamb', label: '不吃牛羊肉', venueConflict: '含牛羊肉' },
+      { id: 'noisy', label: '不要太吵', venueConflict: '热闹嘈杂' },
+      { id: 'smoky', label: '不要油烟重', venueConflict: '油烟较重' }
+    ];
+
+    const INITIAL_VENUES = [
+      {
+        id: 'v1',
+        name: '人和馆·上海菜（静安寺店）',
+        address: '愚园路142-146号3楼',
+        cuisine: '本帮菜 · 米其林一星',
+        lat: 31.22361,
+        lng: 121.44528,
+        rating: 4.7,
+        avgPrice: 148,
+        groupBuyPrice: 118,
+        groupBuyDeal: '双人招牌蟹粉捞饭餐',
+        waitMins: 28,
+        waitTables: 14,
+        conflicts: [],
+        vibe: '安静体面',
+        source: '演示抓取'
+      },
+      {
+        id: 'v2',
+        name: '南里晓宴（静安嘉里中心店）',
+        address: '南京西路1515号静安嘉里中心北区B1',
+        cuisine: '新派淮扬菜',
+        lat: 31.22591,
+        lng: 121.44462,
+        rating: 4.6,
+        avgPrice: 135,
+        groupBuyPrice: 98,
+        groupBuyDeal: '4人江南风味聚会餐',
+        waitMins: 12,
+        waitTables: 5,
+        conflicts: [],
+        vibe: '清淡优雅',
+        source: '演示抓取'
+      },
+      {
+        id: 'v3',
+        name: '醉东 Oriental House（静安嘉里店）',
+        address: '南京西路嘉里中心北区4层N4-15',
+        cuisine: '台州海鲜 · 黑珍珠',
+        lat: 31.22448,
+        lng: 121.45018,
+        rating: 4.8,
+        avgPrice: 220,
+        groupBuyPrice: 178,
+        groupBuyDeal: '精选东海小海鲜套餐',
+        waitMins: 22,
+        waitTables: 9,
+        conflicts: ['seafood'],
+        vibe: '安静体面',
+        source: '演示抓取'
+      },
+      {
+        id: 'v4',
+        name: '華府 Deluxe（兴业太古汇店）',
+        address: '石门一路288号兴业太古汇3层',
+        cuisine: '新锐浙菜',
+        lat: 31.230622,
+        lng: 121.460644,
+        rating: 4.5,
+        avgPrice: 165,
+        groupBuyPrice: 128,
+        groupBuyDeal: '4人桂花烤鸭欢聚餐',
+        waitMins: 15,
+        waitTables: 6,
+        conflicts: [],
+        vibe: '现代舒适',
+        source: '演示抓取'
+      },
+      {
+        id: 'v5',
+        name: '瓯越·尊鲜（CP静安店）',
+        address: '愚园路68号L6-05铺',
+        cuisine: '温州菜',
+        lat: 31.22306,
+        lng: 121.44611,
+        rating: 4.4,
+        avgPrice: 130,
+        groupBuyPrice: 96,
+        groupBuyDeal: '家烧黄鱼双人券',
+        waitMins: 8,
+        waitTables: 3,
+        conflicts: ['seafood'],
+        vibe: '清淡家常',
+        source: '演示抓取'
+      },
+      {
+        id: 'v6',
+        name: '山城九宫格老火锅（人民广场示范店）',
+        address: '人民广场商圈',
+        cuisine: '川渝麻辣火锅',
+        lat: 31.2325,
+        lng: 121.46917,
+        rating: 4.6,
+        avgPrice: 115,
+        groupBuyPrice: 88,
+        groupBuyDeal: '4人鲜毛肚畅吃券',
+        waitMins: 45,
+        waitTables: 26,
+        conflicts: ['spicy', 'beef_lamb', 'noisy', 'smoky'],
+        vibe: '热闹烟火',
+        source: '演示抓取'
+      }
+    ];
+
+    const INITIAL_MEMBERS = [
+      {
+        id: 'm1', name: '阿哲',
+        budget: 160, maxWait: 35, minRating: 4.3, maxDist: 3.0,
+        redlines: ['smoky'], vetoes: [], star: 'v2',
+        irvRank: ['v2', 'v1', 'v4'], qvAlloc: { v2: 2, v1: 2, v4: 1 }, pkRound1: ['v2', 'v1'], pkRound2: 'v2'
+      },
+      {
+        id: 'm2', name: '小满',
+        budget: 130, maxWait: 30, minRating: 4.4, maxDist: 2.5,
+        redlines: ['spicy'], vetoes: ['v5'], star: 'v1',
+        irvRank: ['v1', 'v2', 'v4'], qvAlloc: { v1: 3, v2: 1 }, pkRound1: ['v1', 'v2'], pkRound2: 'v1'
+      },
+      {
+        id: 'm3', name: '琳琳',
+        budget: 150, maxWait: 30, minRating: 4.2, maxDist: 2.5,
+        redlines: ['seafood'], vetoes: [], star: 'v4',
+        irvRank: ['v4', 'v2', 'v1'], qvAlloc: { v4: 2, v2: 2, v1: 1 }, pkRound1: ['v4', 'v2'], pkRound2: 'v2'
+      },
+      {
+        id: 'm4', name: '大卫',
+        budget: 140, maxWait: 30, minRating: 4.4, maxDist: 3.0,
+        redlines: ['noisy'], vetoes: [], star: 'v2',
+        irvRank: ['v2', 'v4', 'v1'], qvAlloc: { v2: 2, v4: 2, v1: 1 }, pkRound1: ['v2', 'v4'], pkRound2: 'v2'
+      }
+    ];
+
+    const state = {
+      step: 1,
+      venues: JSON.parse(JSON.stringify(INITIAL_VENUES)),
+      members: JSON.parse(JSON.stringify(INITIAL_MEMBERS)),
+      activeMemberId: 'm1',
+      privacyMode: true,
+      useGroupBuy: true,
+      sortBy: 'default',
+      votingMode: 'irv', // 'irv' | 'qv' | 'pk'
+      voteAllVenues: false,
+      pkStage: 1, // 1 or 2
+      pkTieBreakWinner: null,
+      lastSyncText: '刚刚（演示抓取引擎）',
+      selectedVenueId: null
+    };
+
+    let mapInstance = null;
+    let mapMarkersLayer = null;
+    let mapRadiusCircle = null;
+    let voteChartInstance = null;
+
+    // =========================================================================
+    // 2. HELPERS & DOMAIN COMPUTATION
+    // =========================================================================
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+      return +(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(2);
+    }
+
+    function getVenuePrice(v) {
+      return state.useGroupBuy ? v.groupBuyPrice : v.avgPrice;
+    }
+
+    function computeSafeZone() {
+      const ms = state.members;
+      if (!ms.length) {
+        return { budget: 300, maxWait: 60, minRating: 3.5, maxDist: 5.0, redlines: [] };
+      }
+      const budget = Math.min(...ms.map(m => m.budget));
+      const maxWait = Math.min(...ms.map(m => m.maxWait));
+      const minRating = Math.max(...ms.map(m => m.minRating));
+      const maxDist = Math.min(...ms.map(m => m.maxDist));
+      const redlineSet = new Set();
+      ms.forEach(m => m.redlines.forEach(r => redlineSet.add(r)));
+      return { budget, maxWait, minRating, maxDist, redlines: Array.from(redlineSet) };
+    }
+
+    function evaluateVenues() {
+      const sz = computeSafeZone();
+      const results = state.venues.map(v => {
+        const dist = haversineKm(HUB.lat, HUB.lng, v.lat, v.lng);
+        const price = getVenuePrice(v);
+        const reasons = [];
+        const rawReasons = [];
+
+        if (price > sz.budget) {
+          reasons.push(`超出安全预算上限（¥${price} > ¥${sz.budget}）`);
+          rawReasons.push('budget');
+        }
+        if (v.waitMins > sz.maxWait) {
+          reasons.push(`实时排队过长（${v.waitMins}分钟 > ${sz.maxWait}分钟）`);
+          rawReasons.push('wait');
+        }
+        if (v.rating < sz.minRating) {
+          reasons.push(`点评评分低于底线（${v.rating.toFixed(1)} < ${sz.minRating.toFixed(1)}）`);
+          rawReasons.push('rating');
+        }
+        if (dist > sz.maxDist) {
+          reasons.push(`距离超限（${dist}km > ${sz.maxDist}km）`);
+          rawReasons.push('dist');
+        }
+        const hitTags = v.conflicts.filter(c => sz.redlines.includes(c));
+        if (hitTags.length) {
+          const labels = hitTags.map(id => {
+            const t = REDLINE_TAGS.find(x => x.id === id);
+            return t ? t.venueConflict : id;
+          });
+          reasons.push(`触碰忌口/环境红线（${labels.join('、')}）`);
+          rawReasons.push('tag');
+        }
+
+        const vetoMembers = state.members.filter(m => m.vetoes.includes(v.id));
+        if (vetoMembers.length > 0) {
+          if (state.privacyMode) {
+            const countText = state.members.length < 4 ? '已触发匿名否决筹码' : `触发 ${vetoMembers.length} 枚匿名否决筹码`;
+            reasons.push(countText);
+          } else {
+            reasons.push(`被 ${vetoMembers.map(m => m.name).join('、')} 否决`);
+          }
+          rawReasons.push('veto');
+        }
+
+        const starCount = state.members.filter(m => m.star === v.id).length;
+        return {
+          venue: v,
+          dist,
+          price,
+          survived: reasons.length === 0,
+          reasons,
+          rawReasons,
+          starCount
+        };
+      });
+      return { safeZone: sz, results };
+    }
+
+    function computeRelaxSuggestions() {
+      const sz = computeSafeZone();
+      const tests = [
+        {
+          key: 'budget',
+          label: `集体预算上限放宽 +¥30（至 ¥${sz.budget + 30}）`,
+          apply: () => state.members.forEach(m => { if (m.budget < sz.budget + 30) m.budget = sz.budget + 30; }),
+          sim: (v, dist, price) => price <= sz.budget + 30 && v.waitMins <= sz.maxWait && v.rating >= sz.minRating && dist <= sz.maxDist && !v.conflicts.some(c => sz.redlines.includes(c)) && !state.members.some(m => m.vetoes.includes(v.id))
+        },
+        {
+          key: 'wait',
+          label: `可接受排队时长放宽 +15 分钟（至 ${sz.maxWait + 15} 分钟）`,
+          apply: () => state.members.forEach(m => { if (m.maxWait < sz.maxWait + 15) m.maxWait = sz.maxWait + 15; }),
+          sim: (v, dist, price) => price <= sz.budget && v.waitMins <= sz.maxWait + 15 && v.rating >= sz.minRating && dist <= sz.maxDist && !v.conflicts.some(c => sz.redlines.includes(c)) && !state.members.some(m => m.vetoes.includes(v.id))
+        },
+        {
+          key: 'dist',
+          label: `最远距离放宽 +1.5 km（至 ${(sz.maxDist + 1.5).toFixed(1)} km）`,
+          apply: () => state.members.forEach(m => { if (m.maxDist < sz.maxDist + 1.5) m.maxDist = Math.min(5, +(sz.maxDist + 1.5).toFixed(1)); }),
+          sim: (v, dist, price) => price <= sz.budget && v.waitMins <= sz.maxWait && v.rating >= sz.minRating && dist <= sz.maxDist + 1.5 && !v.conflicts.some(c => sz.redlines.includes(c)) && !state.members.some(m => m.vetoes.includes(v.id))
+        },
+        {
+          key: 'rating',
+          label: `最低点评评分下调 0.2 分（至 ${Math.max(3.5, sz.minRating - 0.2).toFixed(1)} 分）`,
+          apply: () => state.members.forEach(m => { if (m.minRating > sz.minRating - 0.2) m.minRating = Math.max(3.5, +(sz.minRating - 0.2).toFixed(1)); }),
+          sim: (v, dist, price) => price <= sz.budget && v.waitMins <= sz.maxWait && v.rating >= sz.minRating - 0.2 && dist <= sz.maxDist && !v.conflicts.some(c => sz.redlines.includes(c)) && !state.members.some(m => m.vetoes.includes(v.id))
+        },
+        {
+          key: 'veto',
+          label: '清空全部定向否决筹码，仅按硬条件筛选',
+          apply: () => state.members.forEach(m => { m.vetoes = []; }),
+          sim: (v, dist, price) => price <= sz.budget && v.waitMins <= sz.maxWait && v.rating >= sz.minRating && dist <= sz.maxDist && !v.conflicts.some(c => sz.redlines.includes(c))
+        }
+      ];
+
+      return tests.map(t => {
+        const unlocked = state.venues.filter(v => t.sim(v, haversineKm(HUB.lat, HUB.lng, v.lat, v.lng), getVenuePrice(v))).length;
+        return { ...t, unlocked };
+      }).filter(t => t.unlocked > 0).sort((a, b) => b.unlocked - a.unlocked);
+    }
+
+    function getVotingPool() {
+      const { results } = evaluateVenues();
+      if (state.voteAllVenues) return results.map(r => r.venue);
+      return results.filter(r => r.survived).map(r => r.venue);
+    }
+
+    function ensureMemberBallots(pool) {
+      const ids = pool.map(v => v.id);
+      state.members.forEach(m => {
+        // IRV rank
+        const kept = (m.irvRank || []).filter(id => ids.includes(id));
+        const missing = ids.filter(id => !kept.includes(id));
+        m.irvRank = [...kept, ...missing];
+        // QV alloc
+        if (!m.qvAlloc) m.qvAlloc = {};
+        Object.keys(m.qvAlloc).forEach(k => { if (!ids.includes(k)) delete m.qvAlloc[k]; });
+        // PK Round 1
+        m.pkRound1 = (m.pkRound1 || []).filter(id => ids.includes(id));
+        if (m.pkRound1.length === 0 && ids.length) m.pkRound1 = ids.slice(0, Math.min(2, ids.length));
+      });
+    }
+
+    // =========================================================================
+    // 3. MULTI-ROUND VOTING ENGINES
+    // =========================================================================
+    function computeIRV(pool) {
+      if (pool.length === 0) return { winner: null, rounds: [], logs: [] };
+      if (pool.length === 1) return { winner: pool[0], rounds: [{ round: 1, counts: { [pool[0].id]: state.members.length } }], logs: ['仅 1 家幸存方案，直接胜出。'] };
+
+      let activeIds = pool.map(v => v.id);
+      const rounds = [];
+      const logs = [];
+      let winnerId = null;
+      let roundNum = 1;
+
+      while (activeIds.length > 1 && roundNum <= 10) {
+        const counts = {};
+        activeIds.forEach(id => { counts[id] = 0; });
+        state.members.forEach(m => {
+          const top = (m.irvRank || []).find(id => activeIds.includes(id));
+          if (top) counts[top]++;
+        });
+        rounds.push({ round: roundNum, counts: { ...counts } });
+
+        const total = Object.values(counts).reduce((a, b) => a + b, 0);
+        const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+
+        if (total > 0 && sorted[0][1] > total / 2) {
+          winnerId = sorted[0][0];
+          const wName = pool.find(v => v.id === winnerId).name;
+          logs.push(`第 ${roundNum} 轮：「${wName}」获得 ${sorted[0][1]}/${total} 票（过半数），直接锁定胜局！`);
+          break;
+        }
+
+        // Eliminate lowest (tie-break: higher waitMins gets eliminated first)
+        const minVotes = sorted[sorted.length - 1][1];
+        const tiedLowest = sorted.filter(x => x[1] === minVotes).map(x => x[0]);
+        tiedLowest.sort((a, b) => {
+          const va = pool.find(v => v.id === a);
+          const vb = pool.find(v => v.id === b);
+          return vb.waitMins - va.waitMins;
+        });
+        const elimId = tiedLowest[0];
+        const elimName = pool.find(v => v.id === elimId).name;
+        logs.push(`第 ${roundNum} 轮：无人过半，淘汰最低票「${elimName}」（${minVotes} 票），其选票顺延转移至下一顺位。`);
+        activeIds = activeIds.filter(id => id !== elimId);
+        roundNum++;
+      }
+
+      if (!winnerId && activeIds.length >= 1) {
+        winnerId = activeIds[0];
+        const wName = pool.find(v => v.id === winnerId).name;
+        logs.push(`终局决胜：「${wName}」成为最终幸存胜者。`);
+      }
+
+      return {
+        winner: pool.find(v => v.id === winnerId) || pool[0],
+        rounds,
+        logs
+      };
+    }
+
+    function computeQV(pool) {
+      const totals = {};
+      const creditsSpent = {};
+      pool.forEach(v => { totals[v.id] = 0; creditsSpent[v.id] = 0; });
+      state.members.forEach(m => {
+        pool.forEach(v => {
+          const votes = (m.qvAlloc && m.qvAlloc[v.id]) || 0;
+          totals[v.id] += votes;
+          creditsSpent[v.id] += votes * votes;
+        });
+      });
+      const sorted = [...pool].sort((a, b) => {
+        if (totals[b.id] !== totals[a.id]) return totals[b.id] - totals[a.id];
+        return a.waitMins - b.waitMins;
+      });
+      const winner = sorted[0] || null;
+      const logs = sorted.map((v, idx) =>
+        `第 ${idx + 1} 名「${v.name}」：共获 ${totals[v.id]} 有效票（全员共投入 ${creditsSpent[v.id]} 枚意愿筹码）`
+      );
+      return { winner, totals, creditsSpent, sorted, logs };
+    }
+
+    function computePK(pool) {
+      if (pool.length === 0) return { winner: null, r1Counts: {}, finalists: [], r2Counts: {}, isTie: false, logs: [] };
+      if (pool.length === 1) return { winner: pool[0], r1Counts: { [pool[0].id]: state.members.length }, finalists: [pool[0]], r2Counts: {}, isTie: false, logs: ['仅 1 家备选，直接晋级夺冠。'] };
+
+      const r1Counts = {};
+      pool.forEach(v => { r1Counts[v.id] = 0; });
+      state.members.forEach(m => {
+        (m.pkRound1 || []).forEach(id => {
+          if (r1Counts[id] !== undefined) r1Counts[id]++;
+        });
+      });
+      const r1Sorted = [...pool].sort((a, b) => {
+        if (r1Counts[b.id] !== r1Counts[a.id]) return r1Counts[b.id] - r1Counts[a.id];
+        return b.rating - a.rating;
+      });
+      const finalists = r1Sorted.slice(0, 2);
+      const r2Counts = { [finalists[0].id]: 0, [finalists[1].id]: 0 };
+      state.members.forEach(m => {
+        if (m.pkRound2 === finalists[0].id) r2Counts[finalists[0].id]++;
+        else if (m.pkRound2 === finalists[1].id) r2Counts[finalists[1].id]++;
+      });
+
+      const vA = r2Counts[finalists[0].id];
+      const vB = r2Counts[finalists[1].id];
+      const isTie = vA === vB;
+      let winner = finalists[0];
+      const logs = [
+        `第 1 轮海选晋级 Top 2：「${finalists[0].name}」（${r1Counts[finalists[0].id]} 票） vs 「${finalists[1].name}」（${r1Counts[finalists[1].id]} 票）。`
+      ];
+
+      if (!isTie) {
+        winner = vA > vB ? finalists[0] : finalists[1];
+        logs.push(`第 2 轮 1v1 终极 PK：「${winner.name}」以 ${Math.max(vA, vB)} : ${Math.min(vA, vB)} 胜出！`);
+      } else if (state.pkTieBreakWinner && finalists.some(f => f.id === state.pkTieBreakWinner)) {
+        winner = finalists.find(f => f.id === state.pkTieBreakWinner);
+        logs.push(`第 2 轮 1v1 出现 ${vA} : ${vB} 平票，经平局决胜锁定「${winner.name}」！`);
+      } else {
+        winner = finalists[0].waitMins <= finalists[1].waitMins ? finalists[0] : finalists[1];
+        logs.push(`第 2 轮 1v1 出现 ${vA} : ${vB} 平票！暂按排队更短推荐「${winner.name}」，也可点击左侧破冰抽签。`);
+      }
+
+      return { winner, r1Counts, finalists, r2Counts, isTie, logs };
+    }
+
+    function getCurrentWinnerSummary() {
+      const pool = getVotingPool();
+      ensureMemberBallots(pool);
+      if (pool.length === 0) return { winner: state.venues[0] || null, modeName: '无幸存方案', detail: '请先在排雷页放宽条件。' };
+      if (state.votingMode === 'irv') {
+        const res = computeIRV(pool);
+        return {
+          winner: res.winner,
+          modeName: 'IRV 排序复选淘汰制',
+          detail: res.logs.join(' ')
+        };
+      }
+      if (state.votingMode === 'qv') {
+        const res = computeQV(pool);
+        return {
+          winner: res.winner,
+          modeName: '二次方筹码投票制',
+          detail: res.logs.slice(0, 3).join('；')
+        };
+      }
+      const res = computePK(pool);
+      return {
+        winner: res.winner,
+        modeName: '两轮晋级 1v1 PK 赛',
+        detail: res.logs.join(' ')
+      };
+    }
+
+    // =========================================================================
+    // 4. TOAST & CLIPBOARD
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-stone-900 text-white',
+        success: 'bg-emerald-700 text-white',
+        warn: 'bg-amber-600 text-white',
+        error: 'bg-rose-600 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium transition transform ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 250);
+      }, 2800);
+    }
+
+    function copyTextFallback(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('已复制到剪贴板', 'success');
+        }).catch(() => execCopy(text));
+      } else {
+        execCopy(text);
+      }
+    }
+
+    function execCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已复制到剪贴板', 'success');
+      } catch (e) {
+        showToast('复制失败，请手动选中复制', 'warn');
+      }
+      ta.remove();
+    }
+
+    // =========================================================================
+    // 5. MAP RENDERING (LEAFLET + ARCGIS KEYLESS TILES)
+    // =========================================================================
+    function initMap() {
+      if (mapInstance) return;
+      mapInstance = L.map('leaflet-map', { zoomControl: true }).setView([HUB.lat, HUB.lng], 14);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 18
+      }).addTo(mapInstance);
+      mapMarkersLayer = L.layerGroup().addTo(mapInstance);
+    }
+
+    function renderMap() {
+      initMap();
+      mapMarkersLayer.clearLayers();
+      const { safeZone, results } = evaluateVenues();
+
+      // Safety radius circle
+      if (mapRadiusCircle) mapInstance.removeLayer(mapRadiusCircle);
+      mapRadiusCircle = L.circle([HUB.lat, HUB.lng], {
+        radius: safeZone.maxDist * 1000,
+        color: '#059669',
+        weight: 1.5,
+        dashArray: '6, 6',
+        fillColor: '#10b981',
+        fillOpacity: 0.06
+      }).addTo(mapInstance);
+
+      // Hub Marker
+      const hubIcon = L.divIcon({
+        className: 'hub-pin',
+        html: `<div style="width:18px;height:18px;border-radius:9999px;background:#4f46e5;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);"></div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+      L.marker([HUB.lat, HUB.lng], { icon: hubIcon })
+        .bindPopup(`<div style="font-size:12px;"><strong>${HUB.name}</strong><br/>全员安全距离半径：${safeZone.maxDist} km</div>`)
+        .addTo(mapMarkersLayer);
+
+      // Venue Markers
+      results.forEach(r => {
+        const v = r.venue;
+        const color = r.survived ? '#059669' : '#e11d48';
+        const isSel = state.selectedVenueId === v.id;
+        const size = isSel ? 26 : 20;
+        const icon = L.divIcon({
+          className: 'venue-pin',
+          html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:2.5px solid #fff;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.3);">${v.rating.toFixed(1)}</div>`,
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2]
+        });
+
+        const popupHtml = `
+          <div style="min-width:190px;font-size:12px;line-height:1.5;">
+            <div style="font-weight:700;color:#1c1917;">${v.name}</div>
+            <div style="color:#78716c;font-size:11px;">${v.cuisine} · 距集合点 ${r.dist} km</div>
+            <div style="margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;">
+              <span style="color:#d97706;font-weight:600;">★ ${v.rating.toFixed(1)}</span>
+              <span style="color:#059669;font-weight:600;">团购 ¥${v.groupBuyPrice}</span>
+              <span style="color:#78716c;text-decoration:line-through;">¥${v.avgPrice}</span>
+            </div>
+            <div style="margin-top:2px;color:${v.waitMins > 25 ? '#e11d48' : '#0f766e'};">
+              实时排队：约 ${v.waitMins} 分钟（${v.waitTables} 桌）
+            </div>
+            <div style="margin-top:4px;font-weight:600;color:${r.survived ? '#059669' : '#e11d48'};">
+              ${r.survived ? '✓ 全员无雷幸存' : '✗ ' + r.reasons[0]}
+            </div>
+          </div>
+        `;
+        const marker = L.marker([v.lat, v.lng], { icon }).bindPopup(popupHtml).addTo(mapMarkersLayer);
+        marker.on('click', () => {
+          state.selectedVenueId = v.id;
+        });
+      });
+
+      setTimeout(() => { if (mapInstance) mapInstance.invalidateSize(); }, 80);
+    }
+
+    // =========================================================================
+    // 6. SMART PARSER & LIVE SYNC SIMULATION
+    // =========================================================================
+    async function parseAndAddVenue() {
+      const raw = document.getElementById('parse-input').value.trim();
+      if (!raw) {
+        showToast('请先粘贴点评/美团分享口令或输入餐厅信息', 'warn');
+        return;
+      }
+
+      // Extract name
+      let name = raw.replace(/【[^】]+】/g, '').trim();
+      const firstChunk = name.split(/[\s,，。|]/)[0];
+      name = firstChunk && firstChunk.length >= 2 ? firstChunk : '新抓取餐厅';
+
+      const ratingMatch = raw.match(/评分\s*([3-5](?:\.\d)?)/) || raw.match(/([3-5]\.\d)\s*分/);
+      const avgMatch = raw.match(/人均\s*[¥￥]?\s*(\d{2,4})/);
+      const gbMatch = raw.match(/团购\s*[¥￥]?\s*(\d{2,4})/) || raw.match(/套餐\s*[¥￥]?\s*(\d{2,4})/);
+      const waitMatch = raw.match(/排队\s*(\d{1,3})\s*分/);
+      const tableMatch = raw.match(/(\d{1,3})\s*桌/);
+
+      const rating = ratingMatch ? Math.min(5, Math.max(3, parseFloat(ratingMatch[1]))) : 4.5;
+      const avgPrice = avgMatch ? parseInt(avgMatch[1], 10) : 120;
+      const groupBuyPrice = gbMatch ? parseInt(gbMatch[1], 10) : Math.max(45, Math.round(avgPrice * 0.8));
+      const waitMins = waitMatch ? parseInt(waitMatch[1], 10) : 15;
+      const waitTables = tableMatch ? parseInt(tableMatch[1], 10) : Math.max(1, Math.round(waitMins / 2.2));
+
+      const conflicts = [];
+      if (/重辣|麻辣|火锅|川菜|湘菜/.test(raw) && !/不辣|清淡/.test(raw)) conflicts.push('spicy');
+      if (/海鲜|刺身|日料|蟹|贝|虾/.test(raw)) conflicts.push('seafood');
+      if (/牛肉|羊肉|烤肉|火锅|烧烤/.test(raw)) conflicts.push('beef_lamb');
+      if (/热闹|嘈杂|酒吧|大排档|宵夜/.test(raw)) conflicts.push('noisy');
+      if (/烤肉|烧烤|火锅|油烟/.test(raw)) conflicts.push('smoky');
+
+      const cuisineMatch = raw.match(/(本帮菜|淮扬菜|杭帮菜|日料|粤菜|火锅|川菜|西餐|江浙菜|浙菜|烧烤|湘菜)/);
+      const cuisine = cuisineMatch ? cuisineMatch[1] : '精选餐厅';
+      const vibe = /安静|优雅|私密/.test(raw) ? '安静舒适' : (conflicts.includes('noisy') ? '热闹烟火' : '氛围轻松');
+
+      // Attempt live public Nominatim geocode with graceful fallback
+      let lat = HUB.lat + (Math.random() - 0.5) * 0.012;
+      let lng = HUB.lng + (Math.random() - 0.5) * 0.016;
+      let geoNote = '口令解析（商圈默认定位）';
+
+      try {
+        const cleanQuery = name.replace(/[（(].*?[）)]/g, '');
+        const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent('上海 ' + cleanQuery)}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.length > 0) {
+            lat = parseFloat(data[0].lat);
+            lng = parseFloat(data[0].lon);
+            geoNote = '口令解析 + 公开地图定位';
+          }
+        }
+      } catch (e) {
+        // Fallback silently to Jing'an bounding box
+      }
+
+      const newVenue = {
+        id: 'v_' + Date.now().toString(36),
+        name,
+        address: '由分享口令解析 · 上海静安周边',
+        cuisine,
+        lat,
+        lng,
+        rating,
+        avgPrice,
+        groupBuyPrice,
+        groupBuyDeal: '自动提取限时团购券',
+        waitMins,
+        waitTables,
+        conflicts,
+        vibe,
+        source: geoNote
+      };
+
+      state.venues.unshift(newVenue);
+      state.selectedVenueId = newVenue.id;
+      document.getElementById('parse-input').value = '';
+      renderAll();
+      if (mapInstance) mapInstance.setView([lat, lng], 15);
+      showToast(`已抓取「${name}」并同步到地图与排雷池`, 'success');
+    }
+
+    function simulateLiveSync() {
+      state.venues.forEach(v => {
+        const deltaWait = Math.floor(Math.random() * 11) - 5; // -5 to +5
+        v.waitMins = Math.max(0, Math.min(60, v.waitMins + deltaWait));
+        v.waitTables = Math.max(0, Math.round(v.waitMins / 2.1));
+        const deltaPrice = (Math.floor(Math.random() * 5) - 2) * 2; // -4 to +4
+        v.groupBuyPrice = Math.max(48, Math.min(v.avgPrice - 5, v.groupBuyPrice + deltaPrice));
+      });
+      const now = new Date();
+      const ts = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+      state.lastSyncText = `已于 ${ts} 刷新（演示抓取引擎：排队桌数与团购券价已更新）`;
+      renderAll();
+      showToast('已同步最新演示排队与团购价，安全区结果已联动更新', 'success');
+    }
+
+    // =========================================================================
+    // 7. UI RENDERERS
+    // =========================================================================
+    function renderNav() {
+      const { results } = evaluateVenues();
+      const survCount = results.filter(r => r.survived).length;
+      const badge = document.getElementById('badge-survivors');
+      badge.textContent = survCount;
+      badge.className = survCount > 0
+        ? 'ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800'
+        : 'ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-800';
+
+      document.querySelectorAll('.step-tab').forEach(btn => {
+        const s = parseInt(btn.dataset.step, 10);
+        const num = btn.querySelector('span');
+        if (s === state.step) {
+          btn.className = 'step-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap bg-stone-900 text-white shadow-xs transition';
+          num.className = 'w-5 h-5 rounded-full text-[11px] flex items-center justify-center font-bold bg-emerald-500 text-white';
+        } else {
+          btn.className = 'step-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap text-stone-600 hover:bg-stone-200/70 transition';
+          num.className = 'w-5 h-5 rounded-full text-[11px] flex items-center justify-center font-bold bg-stone-200 text-stone-700';
+        }
+      });
+
+      [1, 2, 3, 4].forEach(i => {
+        document.getElementById(`view-step-${i}`).classList.toggle('hidden', state.step !== i);
+      });
+    }
+
+    function renderStep1() {
+      document.getElementById('sync-status-label').textContent = '数据状态：' + state.lastSyncText;
+      document.getElementById('count-total-venues').textContent = state.venues.length;
+      renderMap();
+
+      const { results } = evaluateVenues();
+      const sorted = [...results];
+      if (state.sortBy === 'groupBuy') sorted.sort((a, b) => a.venue.groupBuyPrice - b.venue.groupBuyPrice);
+      else if (state.sortBy === 'wait') sorted.sort((a, b) => a.venue.waitMins - b.venue.waitMins);
+      else if (state.sortBy === 'rating') sorted.sort((a, b) => b.venue.rating - a.venue.rating);
+      else if (state.sortBy === 'distance') sorted.sort((a, b) => a.dist - b.dist);
+
+      const grid = document.getElementById('venue-grid');
+      grid.innerHTML = sorted.map(r => {
+        const v = r.venue;
+        const save = Math.max(0, v.avgPrice - v.groupBuyPrice);
+        const waitColor = v.waitMins <= 15 ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+          : (v.waitMins <= 30 ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-rose-700 bg-rose-50 border-rose-200');
+        const statusBadge = r.survived
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">✓ 全员无雷</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800">✗ 被排雷</span>`;
+
+        const tagChips = v.conflicts.map(c => {
+          const t = REDLINE_TAGS.find(x => x.id === c);
+          return `<span class="px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 text-[10px]">${t ? t.venueConflict : c}</span>`;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-2xl border ${r.survived ? 'border-stone-200' : 'border-rose-200/80 bg-rose-50/10'} shadow-xs p-4 flex flex-col justify-between gap-3 hover:shadow-md transition">
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <button data-focus-venue="${v.id}" class="text-left text-sm font-bold text-stone-900 hover:text-emerald-700 transition truncate block w-full">${v.name}</button>
+                  <p class="text-[11px] text-stone-500 truncate">${v.cuisine} · ${v.address}</p>
+                </div>
+                ${statusBadge}
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <span class="inline-flex items-center gap-0.5 text-xs font-bold text-amber-600">★ ${v.rating.toFixed(1)}</span>
+                <span class="text-xs font-bold text-emerald-700">团购 ¥${v.groupBuyPrice}</span>
+                <span class="text-[11px] text-stone-400 line-through">人均 ¥${v.avgPrice}</span>
+                ${save > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">省¥${save}</span>` : ''}
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="px-2 py-0.5 rounded-md border ${waitColor} font-medium">排队 ${v.waitMins}分钟 (${v.waitTables}桌)</span>
+                <span class="px-2 py-0.5 rounded-md bg-stone-100 text-stone-600">距集合点 ${r.dist} km</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1 pt-0.5">
+                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px]">${v.vibe}</span>
+                ${tagChips}
+                <span class="ml-auto text-[10px] text-stone-400">${v.source}</span>
+              </div>
+            </div>
+
+            <div class="pt-2.5 border-t border-stone-100 flex items-center justify-between text-xs">
+              <span class="text-[11px] text-stone-500 truncate max-w-[75%]">${v.groupBuyDeal}</span>
+              <button data-del-venue="${v.id}" class="text-stone-400 hover:text-rose-600 transition text-[11px]">移除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderStep2() {
+      const activeMember = state.members.find(m => m.id === state.activeMemberId) || state.members[0];
+      if (!activeMember) return;
+      state.activeMemberId = activeMember.id;
+
+      // Member pills
+      document.getElementById('member-pills').innerHTML = state.members.map(m => {
+        const isAct = m.id === activeMember.id;
+        return `
+          <div class="inline-flex items-center rounded-xl border ${isAct ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100'} overflow-hidden transition">
+            <button data-select-member="${m.id}" class="px-3 py-1.5 text-xs font-semibold">${m.name}</button>
+            ${state.members.length > 2 ? `<button data-remove-member="${m.id}" class="pr-2 pl-0.5 py-1.5 text-[11px] opacity-70 hover:opacity-100" title="移除成员">×</button>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('toggle-privacy').checked = state.privacyMode;
+      document.getElementById('toggle-use-groupbuy').checked = state.useGroupBuy;
+      document.getElementById('active-member-label').textContent = activeMember.name;
+
+      // Sliders
+      document.getElementById('slider-budget').value = activeMember.budget;
+      document.getElementById('val-budget').textContent = `¥${activeMember.budget}`;
+      document.getElementById('slider-wait').value = activeMember.maxWait;
+      document.getElementById('val-wait').textContent = `${activeMember.maxWait} 分钟`;
+      document.getElementById('slider-rating').value = activeMember.minRating;
+      document.getElementById('val-rating').textContent = `${activeMember.minRating.toFixed(1)} 分`;
+      document.getElementById('slider-distance').value = activeMember.maxDist;
+      document.getElementById('val-distance').textContent = `${activeMember.maxDist.toFixed(1)} km`;
+
+      // Redline chips
+      document.getElementById('redline-tag-chips').innerHTML = REDLINE_TAGS.map(t => {
+        const active = activeMember.redlines.includes(t.id);
+        return `
+          <button data-toggle-redline="${t.id}" class="px-3 py-1.5 rounded-xl text-xs font-medium border transition ${
+            active
+              ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+              : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
+          }">
+            ${active ? '✕ ' : ''}${t.label}
+          </button>
+        `;
+      }).join('');
+
+      // Veto tokens & Star boost
+      const vetoesLeft = Math.max(0, 2 - activeMember.vetoes.length);
+      const starLeft = activeMember.star ? 0 : 1;
+      document.getElementById('tokens-veto-left').textContent = vetoesLeft;
+      document.getElementById('tokens-star-left').textContent = starLeft;
+
+      document.getElementById('member-venue-actions').innerHTML = state.venues.map(v => {
+        const isVetoed = activeMember.vetoes.includes(v.id);
+        const isStarred = activeMember.star === v.id;
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-stone-100 bg-stone-50/70">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-stone-800 truncate">${v.name}</div>
+              <div class="text-[11px] text-stone-500">¥${getVenuePrice(v)} · 排队${v.waitMins}分 · ★${v.rating.toFixed(1)}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button data-toggle-veto="${v.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                isVetoed
+                  ? 'bg-rose-600 text-white border-rose-600'
+                  : 'bg-white text-stone-600 border-stone-200 hover:border-rose-300 hover:text-rose-600'
+              }">
+                ${isVetoed ? '已否决' : '否决'}
+              </button>
+              <button data-toggle-star="${v.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                isStarred
+                  ? 'bg-amber-500 text-white border-amber-500'
+                  : 'bg-white text-stone-600 border-stone-200 hover:border-amber-300 hover:text-amber-600'
+              }">
+                ${isStarred ? '★ 想去' : '☆ 想去'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Safe Zone Dashboard
+      const { safeZone, results } = evaluateVenues();
+      document.getElementById('privacy-pill').textContent = state.privacyMode
+        ? (state.members.length < 4 ? '强脱敏（已模糊单项计数）' : '已隐藏个人填报')
+        : '透明模式（展示明细）';
+
+      document.getElementById('safe-zone-metrics').innerHTML = `
+        <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
+          <div class="text-[11px] text-emerald-700">${state.useGroupBuy ? '团购' : '人均'}上限</div>
+          <div class="text-base font-bold text-emerald-900 mt-0.5">≤ ¥${safeZone.budget}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
+          <div class="text-[11px] text-emerald-700">排队上限</div>
+          <div class="text-base font-bold text-emerald-900 mt-0.5">≤ ${safeZone.maxWait} 分</div>
+        </div>
+        <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
+          <div class="text-[11px] text-emerald-700">评分底线</div>
+          <div class="text-base font-bold text-emerald-900 mt-0.5">≥ ${safeZone.minRating.toFixed(1)}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
+          <div class="text-[11px] text-emerald-700">距离上限</div>
+          <div class="text-base font-bold text-emerald-900 mt-0.5">≤ ${safeZone.maxDist.toFixed(1)} km</div>
+        </div>
+      `;
+
+      document.getElementById('safe-zone-tags').innerHTML = safeZone.redlines.length
+        ? `<span class="text-stone-500 font-medium">全员避雷项：</span>` + safeZone.redlines.map(id => {
+            const t = REDLINE_TAGS.find(x => x.id === id);
+            return `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px] font-medium">${t ? t.label : id}</span>`;
+          }).join('')
+        : `<span class="text-stone-400">全员暂无特殊忌口或环境红线</span>`;
+
+      const survivors = results.filter(r => r.survived);
+      const eliminated = results.filter(r => !r.survived);
+
+      document.getElementById('survivor-count-text').textContent = survivors.length;
+      document.getElementById('eliminated-count-text').textContent = eliminated.length;
+
+      // Deadlock Panel
+      const deadlockPanel = document.getElementById('deadlock-panel');
+      if (survivors.length === 0) {
+        deadlockPanel.classList.remove('hidden');
+        const sugs = computeRelaxSuggestions();
+        document.getElementById('relax-suggestions').innerHTML = sugs.length
+          ? sugs.map(s => `
+              <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-amber-200">
+                <div class="text-xs text-stone-800">
+                  <span class="font-semibold">${s.label}</span>
+                  <span class="ml-1.5 text-emerald-700 font-bold">→ 解锁 ${s.unlocked} 家</span>
+                </div>
+                <button data-relax-key="${s.key}" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shrink-0 transition">一键采纳</button>
+              </div>
+            `).join('')
+          : `<div class="text-xs text-amber-800">多项条件同时冲突，建议在左侧适当放宽忌口或到多轮投票页勾选「对全部备选投票」。</div>`;
+      } else {
+        deadlockPanel.classList.add('hidden');
+      }
+
+      document.getElementById('survivor-list').innerHTML = survivors.length
+        ? survivors.map(r => `
+            <div class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-bold text-stone-900 truncate">${r.venue.name}</span>
+                  ${r.starCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">★ ${r.starCount}人强烈想去</span>` : ''}
+                </div>
+                <div class="text-xs text-stone-600 mt-0.5">
+                  ${state.useGroupBuy ? '团购' : '人均'} ¥${r.price} · 排队 ${r.venue.waitMins}分钟 · ★${r.venue.rating.toFixed(1)} · ${r.dist} km
+                </div>
+              </div>
+              <span class="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold shrink-0">全员无雷</span>
+            </div>
+          `).join('')
+        : `<div class="text-xs text-stone-400 py-3 text-center">当前无全员幸存方案，请查看上方温和放宽建议。</div>`;
+
+      document.getElementById('eliminated-list').innerHTML = eliminated.length
+        ? eliminated.map(r => `
+            <div class="p-2.5 rounded-xl border border-stone-100 bg-stone-50 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+              <span class="text-xs font-semibold text-stone-500 line-through">${r.venue.name}</span>
+              <span class="text-[11px] text-rose-600">${r.reasons.join('；')}</span>
+            </div>
+          `).join('')
+        : `<div class="text-xs text-stone-400">暂无被排雷淘汰的餐厅。</div>`;
+    }
+
+    function renderStep3() {
+      const pool = getVotingPool();
+      ensureMemberBallots(pool);
+
+      document.getElementById('toggle-vote-all').checked = state.voteAllVenues;
+
+      // Mode tabs styling
+      document.querySelectorAll('.vmode-tab').forEach(btn => {
+        const active = btn.dataset.vmode === state.votingMode;
+        btn.className = active
+          ? 'vmode-tab text-left p-3 rounded-xl border-2 border-indigo-600 bg-indigo-50/50 transition'
+          : 'vmode-tab text-left p-3 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 transition';
+      });
+
+      // Voter pills
+      const activeMember = state.members.find(m => m.id === state.activeMemberId) || state.members[0];
+      document.getElementById('voter-pills').innerHTML = state.members.map(m => {
+        const isAct = m.id === activeMember.id;
+        return `<button data-select-voter="${m.id}" class="px-3 py-1 rounded-lg text-xs font-semibold transition ${
+          isAct ? 'bg-indigo-600 text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+        }">${m.name}</button>`;
+      }).join('');
+
+      const notice = document.getElementById('voting-notice');
+      const ws = document.getElementById('voting-workspace');
+
+      if (pool.length === 0) {
+        notice.classList.remove('hidden');
+        notice.innerHTML = '当前幸存方案为 0 家，无法开票。请返回「第 2 步」采纳放宽建议，或勾选上方「对全部备选投票」。';
+        ws.classList.add('hidden');
+        return;
+      }
+
+      if (pool.length === 1) {
+        notice.classList.remove('hidden');
+        notice.innerHTML = `仅剩唯一全员无雷幸存方案 <strong>「${pool[0].name}」</strong>，无需多轮投票即可直接点击右上角生成定局回执卡！`;
+        ws.classList.add('hidden');
+        return;
+      }
+
+      notice.classList.add('hidden');
+      ws.classList.remove('hidden');
+
+      const ballotTitle = document.getElementById('ballot-title');
+      const ballotSub = document.getElementById('ballot-subtitle');
+      const ballotBody = document.getElementById('ballot-body');
+      const winnerPill = document.getElementById('winner-pill');
+      const roundLogs = document.getElementById('round-logs');
+
+      if (state.votingMode === 'irv') {
+        ballotTitle.textContent = `${activeMember.name} 的偏好顺位排序（IRV）`;
+        ballotSub.textContent = '点击 ↑ ↓ 调整最想去到最次选';
+        ballotBody.innerHTML = activeMember.irvRank.map((vid, idx) => {
+          const v = pool.find(x => x.id === vid);
+          if (!v) return '';
+          return `
+            <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-stone-200 bg-stone-50/70">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-6 h-6 rounded-full ${idx === 0 ? 'bg-indigo-600 text-white' : 'bg-stone-200 text-stone-700'} text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-bold text-stone-900 truncate">${v.name}</div>
+                  <div class="text-[11px] text-stone-500">团购 ¥${v.groupBuyPrice} · 排队 ${v.waitMins}分 · ★${v.rating.toFixed(1)}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button data-irv-move="${vid}:-1" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg border border-stone-200 bg-white text-stone-700 hover:bg-stone-100 disabled:opacity-30 text-xs font-bold">↑</button>
+                <button data-irv-move="${vid}:1" ${idx === activeMember.irvRank.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-lg border border-stone-200 bg-white text-stone-700 hover:bg-stone-100 disabled:opacity-30 text-xs font-bold">↓</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const res = computeIRV(pool);
+        winnerPill.textContent = `当前胜出：${res.winner.name}`;
+        roundLogs.innerHTML = res.logs.map(l => `<div class="p-2 rounded-lg bg-stone-50 text-stone-700">${l}</div>`).join('');
+
+        const labels = pool.map(v => v.name.split('（')[0]);
+        const r1 = res.rounds[0] ? res.rounds[0].counts : {};
+        const rLast = res.rounds[res.rounds.length - 1] ? res.rounds[res.rounds.length - 1].counts : {};
+        const datasets = [
+          { label: '第 1 轮得票', data: pool.map(v => r1[v.id] || 0), backgroundColor: '#94a3b8', borderRadius: 6 }
+        ];
+        if (res.rounds.length > 1) {
+          datasets.push({ label: `终局（第 ${res.rounds.length} 轮）`, data: pool.map(v => rLast[v.id] || 0), backgroundColor: '#4f46e5', borderRadius: 6 });
+        }
+        renderVoteChart(labels, datasets);
+      } else if (state.votingMode === 'qv') {
+        const spent = pool.reduce((sum, v) => {
+          const k = (activeMember.qvAlloc && activeMember.qvAlloc[v.id]) || 0;
+          return sum + k * k;
+        }, 0);
+        const left = 10 - spent;
+        ballotTitle.textContent = `${activeMember.name} 的二次方意愿筹码`;
+        ballotSub.innerHTML = `剩余 <strong class="text-indigo-700">${left} / 10</strong> 枚筹码`;
+
+        ballotBody.innerHTML = pool.map(v => {
+          const k = (activeMember.qvAlloc && activeMember.qvAlloc[v.id]) || 0;
+          const nextCost = (k + 1) * (k + 1) - k * k;
+          const canAdd = left >= nextCost && k < 3;
+          return `
+            <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-stone-200 bg-stone-50/70">
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-bold text-stone-900 truncate">${v.name}</div>
+                <div class="text-[11px] text-stone-500">已投 <strong>${k}</strong> 票（消耗 ${k * k} 筹码）· 再加1票需 ${nextCost} 筹码</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button data-qv-delta="${v.id}:-1" ${k <= 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg border border-stone-200 bg-white text-stone-700 hover:bg-stone-100 disabled:opacity-30 font-bold">-</button>
+                <span class="w-6 text-center text-sm font-bold text-indigo-700">${k}</span>
+                <button data-qv-delta="${v.id}:1" ${!canAdd ? 'disabled' : ''} class="w-7 h-7 rounded-lg border border-indigo-200 bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-30 font-bold">+</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const res = computeQV(pool);
+        winnerPill.textContent = `当前胜出：${res.winner.name}`;
+        roundLogs.innerHTML = res.logs.map(l => `<div class="p-2 rounded-lg bg-stone-50 text-stone-700">${l}</div>`).join('');
+
+        const labels = pool.map(v => v.name.split('（')[0]);
+        renderVoteChart(labels, [
+          { label: '全员有效总票数', data: pool.map(v => res.totals[v.id] || 0), backgroundColor: '#4f46e5', borderRadius: 6 },
+          { label: '投入意愿筹码', data: pool.map(v => res.creditsSpent[v.id] || 0), backgroundColor: '#f59e0b', borderRadius: 6 }
+        ]);
+      } else {
+        // Two-round PK
+        const res = computePK(pool);
+        ballotTitle.textContent = `${activeMember.name} 的两轮晋级 PK 选票`;
+        ballotSub.innerHTML = `
+          <span class="inline-flex rounded-lg bg-stone-100 p-0.5">
+            <button data-pk-stage="1" class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${state.pkStage === 1 ? 'bg-white shadow-xs text-indigo-700' : 'text-stone-500'}">第1轮海选</button>
+            <button data-pk-stage="2" class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${state.pkStage === 2 ? 'bg-white shadow-xs text-indigo-700' : 'text-stone-500'}">第2轮1v1</button>
+          </span>
+        `;
+
+        if (state.pkStage === 1) {
+          ballotBody.innerHTML = `
+            <p class="text-xs text-stone-500">第 1 轮海选：每位成员最多勾选 <strong>2 家</strong>心仪餐厅，总票数前 2 名晋级终极 PK。</p>
+          ` + pool.map(v => {
+            const checked = (activeMember.pkRound1 || []).includes(v.id);
+            return `
+              <button data-pk-r1="${v.id}" class="w-full text-left flex items-center justify-between gap-2 p-3 rounded-xl border transition ${
+                checked ? 'border-indigo-600 bg-indigo-50/70' : 'border-stone-200 bg-white hover:bg-stone-50'
+              }">
+                <div>
+                  <div class="text-xs sm:text-sm font-bold text-stone-900">${v.name}</div>
+                  <div class="text-[11px] text-stone-500">团购 ¥${v.groupBuyPrice} · 排队 ${v.waitMins}分 · 当前海选 ${res.r1Counts[v.id] || 0} 票</div>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${checked ? 'bg-indigo-600 text-white' : 'bg-stone-100 text-stone-600'}">${checked ? '已选' : '选择'}</span>
+              </button>
+            `;
+          }).join('') + `
+            <div class="pt-2 flex justify-end">
+              <button data-pk-stage="2" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">前往第 2 轮 1v1 决胜 →</button>
+            </div>
+          `;
+        } else {
+          const [fA, fB] = res.finalists;
+          ballotBody.innerHTML = `
+            <p class="text-xs text-stone-500">第 2 轮终极 1v1：请在海选晋级的两强中为 ${activeMember.name} 投出唯一决胜票：</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              ${[fA, fB].map(f => {
+                const chosen = activeMember.pkRound2 === f.id;
+                return `
+                  <button data-pk-r2="${f.id}" class="p-4 rounded-2xl border-2 text-left transition ${
+                    chosen ? 'border-indigo-600 bg-indigo-50/70 shadow-sm' : 'border-stone-200 bg-white hover:border-indigo-300'
+                  }">
+                    <div class="text-xs font-semibold text-indigo-600 mb-1">晋级两强 · ${res.r2Counts[f.id] || 0} 票</div>
+                    <div class="text-sm font-bold text-stone-900">${f.name}</div>
+                    <div class="text-xs text-stone-500 mt-1">团购 ¥${f.groupBuyPrice} · 排队 ${f.waitMins}分钟</div>
+                    <div class="mt-3 text-xs font-semibold ${chosen ? 'text-indigo-700' : 'text-stone-400'}">${chosen ? '✓ 已投决胜票' : '点击投票'}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            ${res.isTie ? `
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 mt-2">
+                <span class="text-xs text-amber-800 font-medium">当前 1v1 平票！可一键随机破冰决胜</span>
+                <button id="btn-pk-coinflip" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shrink-0">破冰抽签</button>
+              </div>
+            ` : ''}
+          `;
+        }
+
+        winnerPill.textContent = `当前胜出：${res.winner.name}`;
+        roundLogs.innerHTML = res.logs.map(l => `<div class="p-2 rounded-lg bg-stone-50 text-stone-700">${l}</div>`).join('');
+
+        const labels = pool.map(v => v.name.split('（')[0]);
+        renderVoteChart(labels, [
+          { label: '第 1 轮海选票数', data: pool.map(v => res.r1Counts[v.id] || 0), backgroundColor: '#94a3b8', borderRadius: 6 },
+          { label: '第 2 轮 1v1 决胜票', data: pool.map(v => res.r2Counts[v.id] || 0), backgroundColor: '#10b981', borderRadius: 6 }
+        ]);
+      }
+    }
+
+    function renderVoteChart(labels, datasets) {
+      const ctx = document.getElementById('vote-chart').getContext('2d');
+      if (voteChartInstance) voteChartInstance.destroy();
+      voteChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } }
+          }
+        }
+      });
+    }
+
+    function renderStep4() {
+      const { safeZone } = evaluateVenues();
+      const summary = getCurrentWinnerSummary();
+      const w = summary.winner;
+      if (!w) return;
+
+      const dist = haversineKm(HUB.lat, HUB.lng, w.lat, w.lng);
+      document.getElementById('receipt-mode-badge').textContent = summary.modeName;
+      document.getElementById('receipt-winner-name').textContent = w.name;
+      document.getElementById('receipt-winner-addr').textContent = `${w.cuisine} · ${w.address}（距集合点 ${dist} km）`;
+
+      document.getElementById('receipt-metrics').innerHTML = `
+        <div class="p-3 rounded-xl bg-stone-50 border border-stone-100">
+          <div class="text-[11px] text-stone-500">推荐团购价</div>
+          <div class="text-base font-bold text-emerald-700 mt-0.5">¥${w.groupBuyPrice} <span class="text-[11px] text-stone-400 font-normal line-through">¥${w.avgPrice}</span></div>
+        </div>
+        <div class="p-3 rounded-xl bg-stone-50 border border-stone-100">
+          <div class="text-[11px] text-stone-500">点评评分</div>
+          <div class="text-base font-bold text-amber-600 mt-0.5">★ ${w.rating.toFixed(1)}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-stone-50 border border-stone-100">
+          <div class="text-[11px] text-stone-500">演示排队</div>
+          <div class="text-base font-bold text-stone-900 mt-0.5">${w.waitMins} 分钟（${w.waitTables}桌）</div>
+        </div>
+        <div class="p-3 rounded-xl bg-stone-50 border border-stone-100">
+          <div class="text-[11px] text-stone-500">参与人数</div>
+          <div class="text-base font-bold text-stone-900 mt-0.5">${state.members.length} 人无雷达成</div>
+        </div>
+      `;
+
+      const avoidLabels = safeZone.redlines.map(id => {
+        const t = REDLINE_TAGS.find(x => x.id === id);
+        return t ? t.label : id;
+      });
+      const avoidStr = avoidLabels.length
+        ? `点菜与入座请注意：本局全员匿名避雷【${avoidLabels.join('、')}】，人均预算安全线 ≤ ¥${safeZone.budget}。`
+        : `本局暂无特殊忌口红线，人均预算安全线 ≤ ¥${safeZone.budget}。`;
+      document.getElementById('receipt-avoid-text').textContent = avoidStr;
+      document.getElementById('receipt-vote-summary').textContent = summary.detail;
+
+      const copyBody = [
+        `【免客气 · 本局已定】`,
+        `📍 最终去处：${w.name}`,
+        `🗺️ 地址：${w.address}（距静安寺站 ${dist} km）`,
+        `💰 推荐团购：¥${w.groupBuyPrice}/人（${w.groupBuyDeal}，常规人均 ¥${w.avgPrice}）`,
+        `⏱️ 排队参考：约 ${w.waitMins} 分钟（${w.waitTables} 桌），建议提前取号`,
+        `🛡️ 全员避雷提醒：${avoidLabels.length ? avoidLabels.join('、') : '无特殊忌口'}`,
+        `🗳️ 决胜方式：${summary.modeName}`
+      ].join('\n');
+      document.getElementById('receipt-copy-text').value = copyBody;
+    }
+
+    function renderAll() {
+      renderNav();
+      if (state.step === 1) renderStep1();
+      else if (state.step === 2) renderStep2();
+      else if (state.step === 3) renderStep3();
+      else if (state.step === 4) renderStep4();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 8. EVENT WIRING
+    // =========================================================================
+    function setStep(s) {
+      state.step = s;
+      renderAll();
+      if (s === 4 && typeof confetti === 'function') {
+        confetti({ particleCount: 55, spread: 60, origin: { y: 0.65 } });
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.getElementById('step-nav').addEventListener('click', e => {
+      const btn = e.target.closest('.step-tab');
+      if (btn) setStep(parseInt(btn.dataset.step, 10));
+    });
+
+    document.getElementById('btn-sync-live').addEventListener('click', simulateLiveSync);
+    document.getElementById('btn-goto-step-2').addEventListener('click', () => setStep(2));
+    document.getElementById('btn-goto-step-3').addEventListener('click', () => setStep(3));
+    document.getElementById('btn-goto-step-4').addEventListener('click', () => setStep(4));
+    document.getElementById('btn-back-voting').addEventListener('click', () => setStep(3));
+
+    document.getElementById('btn-fit-map').addEventListener('click', () => {
+      if (mapInstance) mapInstance.setView([HUB.lat, HUB.lng], 14);
+    });
+
+    document.getElementById('btn-sample-1').addEventListener('click', () => {
+      document.getElementById('parse-input').value = '【大众点评】桂满陇·西湖船宴(静安大悦城店) 评分4.6 人均¥108 团购¥79 当前排队18分钟(8桌) 杭帮菜 安静 清淡';
+    });
+    document.getElementById('btn-sample-2').addEventListener('click', () => {
+      document.getElementById('parse-input').value = '【美团团购】滨寿司精致日料(南京西路店) 评分4.5 人均¥125 团购¥92 排队25分钟(11桌) 日料 海鲜 安静';
+    });
+    document.getElementById('btn-parse-add').addEventListener('click', parseAndAddVenue);
+
+    document.getElementById('venue-sort').addEventListener('change', e => {
+      state.sortBy = e.target.value;
+      renderStep1();
+    });
+
+    document.getElementById('venue-grid').addEventListener('click', e => {
+      const focusBtn = e.target.closest('[data-focus-venue]');
+      if (focusBtn) {
+        const v = state.venues.find(x => x.id === focusBtn.dataset.focusVenue);
+        if (v && mapInstance) {
+          state.selectedVenueId = v.id;
+          renderMap();
+          mapInstance.setView([v.lat, v.lng], 16);
+        }
+        return;
+      }
+      const delBtn = e.target.closest('[data-del-venue]');
+      if (delBtn) {
+        if (state.venues.length <= 2) {
+          showToast('至少保留 2 家备选餐厅以便体验排雷与投票', 'warn');
+          return;
+        }
+        const vid = delBtn.dataset.delVenue;
+        state.venues = state.venues.filter(x => x.id !== vid);
+        state.members.forEach(m => {
+          m.vetoes = m.vetoes.filter(id => id !== vid);
+          if (m.star === vid) m.star = null;
+        });
+        renderAll();
+        showToast('已从备选池移除', 'info');
+      }
+    });
+
+    // Step 2 listeners
+    document.getElementById('member-pills').addEventListener('click', e => {
+      const sel = e.target.closest('[data-select-member]');
+      if (sel) {
+        state.activeMemberId = sel.dataset.selectMember;
+        renderStep2();
+        return;
+      }
+      const rem = e.target.closest('[data-remove-member]');
+      if (rem) {
+        const mid = rem.dataset.removeMember;
+        if (state.members.length <= 2) return;
+        state.members = state.members.filter(m => m.id !== mid);
+        if (state.activeMemberId === mid) state.activeMemberId = state.members[0].id;
+        renderAll();
+      }
+    });
+
+    document.getElementById('btn-add-member').addEventListener('click', () => {
+      const input = document.getElementById('new-member-name');
+      const name = input.value.trim();
+      if (!name) {
+        showToast('请输入新成员昵称', 'warn');
+        return;
+      }
+      const id = 'm_' + Date.now().toString(36);
+      state.members.push({
+        id, name,
+        budget: 150, maxWait: 30, minRating: 4.3, maxDist: 3.0,
+        redlines: [], vetoes: [], star: null,
+        irvRank: [], qvAlloc: {}, pkRound1: [], pkRound2: null
+      });
+      state.activeMemberId = id;
+      input.value = '';
+      renderAll();
+      showToast(`已添加成员「${name}」`, 'success');
+    });
+
+    document.getElementById('toggle-privacy').addEventListener('change', e => {
+      state.privacyMode = e.target.checked;
+      renderStep2();
+    });
+    document.getElementById('toggle-use-groupbuy').addEventListener('change', e => {
+      state.useGroupBuy = e.target.checked;
+      renderAll();
+    });
+
+    function bindSlider(id, prop, parseFn) {
+      document.getElementById(id).addEventListener('input', e => {
+        const m = state.members.find(x => x.id === state.activeMemberId);
+        if (!m) return;
+        m[prop] = parseFn(e.target.value);
+        renderStep2();
+        renderNav();
+      });
+    }
+    bindSlider('slider-budget', 'budget', v => parseInt(v, 10));
+    bindSlider('slider-wait', 'maxWait', v => parseInt(v, 10));
+    bindSlider('slider-rating', 'minRating', v => parseFloat(v));
+    bindSlider('slider-distance', 'maxDist', v => parseFloat(v));
+
+    document.getElementById('btn-reset-member').addEventListener('click', () => {
+      const m = state.members.find(x => x.id === state.activeMemberId);
+      if (!m) return;
+      m.budget = 250; m.maxWait = 50; m.minRating = 4.0; m.maxDist = 5.0;
+      m.redlines = []; m.vetoes = []; m.star = null;
+      renderAll();
+      showToast(`已重置「${m.name}」的红线设置`, 'info');
+    });
+
+    document.getElementById('redline-tag-chips').addEventListener('click', e => {
+      const btn = e.target.closest('[data-toggle-redline]');
+      if (!btn) return;
+      const m = state.members.find(x => x.id === state.activeMemberId);
+      const tid = btn.dataset.toggleRedline;
+      if (m.redlines.includes(tid)) m.redlines = m.redlines.filter(x => x !== tid);
+      else m.redlines.push(tid);
+      renderAll();
+    });
+
+    document.getElementById('member-venue-actions').addEventListener('click', e => {
+      const m = state.members.find(x => x.id === state.activeMemberId);
+      if (!m) return;
+      const vBtn = e.target.closest('[data-toggle-veto]');
+      if (vBtn) {
+        const vid = vBtn.dataset.toggleVeto;
+        if (m.vetoes.includes(vid)) {
+          m.vetoes = m.vetoes.filter(x => x !== vid);
+        } else {
+          if (m.vetoes.length >= 2) {
+            showToast('每人最多使用 2 枚否决筹码，防止恶意全否', 'warn');
+            return;
+          }
+          m.vetoes.push(vid);
+          if (m.star === vid) m.star = null;
+        }
+        renderAll();
+        return;
+      }
+      const sBtn = e.target.closest('[data-toggle-star]');
+      if (sBtn) {
+        const vid = sBtn.dataset.toggleStar;
+        m.star = m.star === vid ? null : vid;
+        if (m.star === vid) m.vetoes = m.vetoes.filter(x => x !== vid);
+        renderAll();
+      }
+    });
+
+    document.getElementById('relax-suggestions').addEventListener('click', e => {
+      const btn = e.target.closest('[data-relax-key]');
+      if (!btn) return;
+      const sugs = computeRelaxSuggestions();
+      const target = sugs.find(s => s.key === btn.dataset.relaxKey);
+      if (target) {
+        target.apply();
+        renderAll();
+        showToast('已采纳放宽方案，幸存餐厅已恢复', 'success');
+      }
+    });
+
+    // Step 3 listeners
+    document.querySelectorAll('.vmode-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.votingMode = btn.dataset.vmode;
+        renderStep3();
+      });
+    });
+
+    document.getElementById('toggle-vote-all').addEventListener('change', e => {
+      state.voteAllVenues = e.target.checked;
+      renderStep3();
+    });
+
+    document.getElementById('voter-pills').addEventListener('click', e => {
+      const btn = e.target.closest('[data-select-voter]');
+      if (!btn) return;
+      state.activeMemberId = btn.dataset.selectVoter;
+      renderStep3();
+    });
+
+    document.getElementById('btn-auto-ballots').addEventListener('click', () => {
+      const pool = getVotingPool();
+      if (pool.length < 2) return;
+      state.members.forEach(m => {
+        const shuffled = [...pool].sort(() => Math.random() - 0.5).map(v => v.id);
+        m.irvRank = shuffled;
+        m.qvAlloc = {};
+        if (shuffled[0]) m.qvAlloc[shuffled[0]] = 2;
+        if (shuffled[1]) m.qvAlloc[shuffled[1]] = 2;
+        if (shuffled[2]) m.qvAlloc[shuffled[2]] = 1;
+        m.pkRound1 = shuffled.slice(0, Math.min(2, shuffled.length));
+      });
+      const pk = computePK(pool);
+      if (pk.finalists.length === 2) {
+        state.members.forEach(m => {
+          m.pkRound2 = Math.random() > 0.45 ? pk.finalists[0].id : pk.finalists[1].id;
+        });
+      }
+      state.pkTieBreakWinner = null;
+      renderStep3();
+      showToast('已为全员生成智能模拟选票', 'success');
+    });
+
+    document.getElementById('ballot-subtitle').addEventListener('click', e => {
+      const st = e.target.closest('[data-pk-stage]');
+      if (st) {
+        state.pkStage = parseInt(st.dataset.pkStage, 10);
+        renderStep3();
+      }
+    });
+
+    document.getElementById('ballot-body').addEventListener('click', e => {
+      const m = state.members.find(x => x.id === state.activeMemberId);
+      if (!m) return;
+
+      const irvBtn = e.target.closest('[data-irv-move]');
+      if (irvBtn) {
+        const [vid, dirStr] = irvBtn.dataset.irvMove.split(':');
+        const dir = parseInt(dirStr, 10);
+        const idx = m.irvRank.indexOf(vid);
+        const target = idx + dir;
+        if (idx >= 0 && target >= 0 && target < m.irvRank.length) {
+          [m.irvRank[idx], m.irvRank[target]] = [m.irvRank[target], m.irvRank[idx]];
+          renderStep3();
+        }
+        return;
+      }
+
+      const qvBtn = e.target.closest('[data-qv-delta]');
+      if (qvBtn) {
+        const [vid, dStr] = qvBtn.dataset.qvDelta.split(':');
+        const delta = parseInt(dStr, 10);
+        const cur = (m.qvAlloc && m.qvAlloc[vid]) || 0;
+        const next = Math.max(0, Math.min(3, cur + delta));
+        if (!m.qvAlloc) m.qvAlloc = {};
+        m.qvAlloc[vid] = next;
+        renderStep3();
+        return;
+      }
+
+      const stBtn = e.target.closest('[data-pk-stage]');
+      if (stBtn) {
+        state.pkStage = parseInt(stBtn.dataset.pkStage, 10);
+        renderStep3();
+        return;
+      }
+
+      const r1Btn = e.target.closest('[data-pk-r1]');
+      if (r1Btn) {
+        const vid = r1Btn.dataset.pkR1;
+        if (m.pkRound1.includes(vid)) {
+          m.pkRound1 = m.pkRound1.filter(x => x !== vid);
+        } else {
+          if (m.pkRound1.length >= 2) {
+            showToast('第 1 轮海选每人最多选择 2 家', 'warn');
+            return;
+          }
+          m.pkRound1.push(vid);
+        }
+        state.pkTieBreakWinner = null;
+        renderStep3();
+        return;
+      }
+
+      const r2Btn = e.target.closest('[data-pk-r2]');
+      if (r2Btn) {
+        m.pkRound2 = r2Btn.dataset.pkR2;
+        state.pkTieBreakWinner = null;
+        renderStep3();
+        return;
+      }
+
+      if (e.target.closest('#btn-pk-coinflip')) {
+        const pool = getVotingPool();
+        const pk = computePK(pool);
+        if (pk.finalists.length === 2) {
+          const picked = pk.finalists[Math.floor(Math.random() * 2)];
+          state.pkTieBreakWinner = picked.id;
+          renderStep3();
+          showToast(`破冰抽签结果：「${picked.name}」胜出！`, 'success');
+        }
+      }
+    });
+
+    // Step 4 copy
+    document.getElementById('btn-copy-receipt').addEventListener('click', () => {
+      copyTextFallback(document.getElementById('receipt-copy-text').value);
+    });
+
+    // IO Modal
+    document.getElementById('btn-open-io').addEventListener('click', () => {
+      document.getElementById('io-textarea').value = JSON.stringify({
+        venues: state.venues,
+        members: state.members
+      }, null, 2);
+      document.getElementById('io-modal').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-io').addEventListener('click', () => {
+      document.getElementById('io-modal').classList.add('hidden');
+    });
+    document.getElementById('btn-copy-json').addEventListener('click', () => {
+      copyTextFallback(document.getElementById('io-textarea').value);
+    });
+    document.getElementById('btn-import-json').addEventListener('click', () => {
+      try {
+        const parsed = JSON.parse(document.getElementById('io-textarea').value);
+        if (Array.isArray(parsed)) {
+          state.venues = parsed;
+        } else if (parsed && Array.isArray(parsed.venues)) {
+          state.venues = parsed.venues;
+          if (Array.isArray(parsed.members) && parsed.members.length) {
+            state.members = parsed.members;
+            state.activeMemberId = state.members[0].id;
+          }
+        } else {
+          throw new Error('格式不匹配');
+        }
+        document.getElementById('io-modal').classList.add('hidden');
+        renderAll();
+        showToast('数据导入成功', 'success');
+      } catch (err) {
+        showToast('JSON 格式无效，请检查后重试', 'error');
+      }
+    });
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>
